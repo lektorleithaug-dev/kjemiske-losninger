@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kjemi 1: Simulator for produksjon av løsninger</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Tilpasset animasjon for væskenivå og bobler i målekolben */
+        .liquid-transition {
+            transition: height 1.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.8s ease;
+        }
+        @keyframes swirl {
+            0% { transform: rotate(0deg) translateX(2px) rotate(0deg); }
+            100% { transform: rotate(360deg) translateX(2px) rotate(-360deg); }
+        }
+        .swirling {
+            animation: swirl 1.5s infinite linear;
+        }
+        /* Skjul piler på number-inputs for et renere utseende */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Toppbanner / Header -->
+    <header class="bg-indigo-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-700 p-2 rounded-xl">
+                    <!-- Kolbe-ikon -->
+                    <svg class="w-8 h-8 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Kjemi 1: Løsningslab</h1>
+                    <p class="text-indigo-200 text-xs sm:text-sm">Simulering av konsentrasjon, stoffmengde og innveiing</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <button id="togglePeriodicBtn" class="bg-indigo-800 hover:bg-indigo-700 text-indigo-100 px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 border border-indigo-600">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                    Atommasser & Formler
+                </button>
+                <button id="resetBtn" class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded-lg text-sm font-medium transition shadow-sm">
+                    Nullstill lab
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hjelpepanel for Atommasser og Formler (Skjult som standard) -->
+    <div id="referencePanel" class="hidden bg-indigo-50 border-b border-indigo-200 transition-all">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-indigo-100">
+                    <h3 class="font-semibold text-indigo-900 mb-2 text-sm uppercase tracking-wider">Relevante Atommasser (g/mol)</h3>
+                    <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 text-sm">
+                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200"><span class="font-bold text-indigo-700">H:</span> 1,008</div>
+                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200"><span class="font-bold text-indigo-700">C:</span> 12,01</div>
+                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200"><span class="font-bold text-indigo-700">O:</span> 16,00</div>
+                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200"><span class="font-bold text-indigo-700">Na:</span> 22,99</div>
+                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200"><span class="font-bold text-indigo-700">S:</span> 32,06</div>
+                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200"><span class="font-bold text-indigo-700">Cl:</span> 35,45</div>
+                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200"><span class="font-bold text-indigo-700">K:</span> 39,10</div>
+                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200"><span class="font-bold text-indigo-700">Mn:</span> 54,94</div>
+                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-200"><span class="font-bold text-indigo-700">Cu:</span> 63,55</div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-indigo-100 flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-semibold text-indigo-900 mb-2 text-sm uppercase tracking-wider">Sentrale Formler</h3>
+                        <ul class="space-y-2 text-sm text-slate-700">
+                            <li class="flex items-center gap-2">
+                                <span class="bg-indigo-100 text-indigo-800 font-mono px-2 py-0.5 rounded font-semibold">c = n / V</span>
+                                <span>Konsentrasjon (mol/L) = Stoffmengde (mol) / Volum (L)</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="bg-indigo-100 text-indigo-800 font-mono px-2 py-0.5 rounded font-semibold">n = m / Mm</span>
+                                <span>Stoffmengde (mol) = Masse (g) / Molar masse (g/mol)</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="bg-indigo-100 text-indigo-800 font-mono px-2 py-0.5 rounded font-semibold">m = c · V · Mm</span>
+                                <span>Kombinert formel for innveid masse (husk V i liter!)</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-2 italic">Tips: 100 mL = 0,100 L | 250 mL = 0,250 L | 500 mL = 0,500 L</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hovedinnhold -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- VENSTRE KOLONNE: Steg 1 & Steg 2 (Valg og Beregninger) -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- STEG 1: Bestilling / Oppsett -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-indigo-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm">1</span>
+                            <h2 class="text-lg font-bold text-slate-800">Velg parametre for løsningen</h2>
+                        </div>
+                        <button id="randomTaskBtn" class="text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            Tilfeldig oppgave
+                        </button>
+                    </div>
+
+                    <!-- Valg av kjemisk stoff (4 alternativer) -->
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-slate-700 mb-2">Velg kjemisk stoff (fast form):</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="chemicalSelector">
+                            <!-- Genereres av JS -->
+                        </div>
+                    </div>
+
+                    <!-- Valg av Volum og Konsentrasjon -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                        <div>
+                            <label for="volumeSelect" class="block text-sm font-medium text-slate-700 mb-1">Ønsket sluttvolum (målekolbe):</label>
+                            <select id="volumeSelect" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-slate-800 font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                                <option value="100">100 mL (0,100 L)</option>
+                                <option value="250" selected>250 mL (0,250 L)</option>
+                                <option value="500">500 mL (0,500 L)</option>
+                                <option value="1000">1000 mL (1,000 L)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="concInput" class="block text-sm font-medium text-slate-700 mb-1">Ønsket konsentrasjon (mol/L):</label>
+                            <div class="relative flex items-center">
+                                <input type="number" id="concInput" step="0.01" min="0.01" max="2.00" value="0.10" 
+                                    class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 pr-16 text-slate-800 font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                                <span class="absolute right-3 text-sm font-semibold text-slate-400">mol/L</span>
+                            </div>
+                            <div class="flex gap-1.5 mt-1.5">
+                                <button type="button" class="conc-preset text-xs bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 px-2 py-1 rounded text-slate-600 transition" data-val="0.05">0,05 M</button>
+                                <button type="button" class="conc-preset text-xs bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 px-2 py-1 rounded text-slate-600 transition" data-val="0.10">0,10 M</button>
+                                <button type="button" class="conc-preset text-xs bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 px-2 py-1 rounded text-slate-600 transition" data-val="0.25">0,25 M</button>
+                                <button type="button" class="conc-preset text-xs bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 px-2 py-1 rounded text-slate-600 transition" data-val="0.50">0,50 M</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- STEG 2: Elevens beregninger -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="bg-indigo-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm">2</span>
+                        <h2 class="text-lg font-bold text-slate-800">Utfør beregninger før innveiing</h2>
+                    </div>
+                    <p class="text-sm text-slate-600 mb-5">
+                        Regn ut verdiene under for å finne ut hvor mange gram av <strong id="targetChemName" class="text-indigo-700">Kobber(II)sulfat-pentahydrat</strong> du må veie inn. (Bruk punktum eller komma for desimaler).
+                    </p>
+
+                    <div class="space-y-4">
+                        <!-- Beregning 1: Molar masse -->
+                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 transition-colors" id="boxMm">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div>
+                                    <label for="calcMm" class="block text-sm font-semibold text-slate-800">1. Molar masse ($M_m$) til <span class="chem-formula-text font-mono text-indigo-700">CuSO₄·5H₂O</span></label>
+                                    <p class="text-xs text-slate-500">Summer atommassene fra periodesystemet.</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="calcMm" placeholder="f.eks. 249.68" class="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2 text-right font-mono text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+                                    <span class="text-sm font-medium text-slate-600 w-12">g/mol</span>
+                                </div>
+                            </div>
+                            <div id="feedbackMm" class="hidden mt-2 text-xs p-2 rounded-lg"></div>
+                        </div>
+
+                        <!-- Beregning 2: Stoffmengde -->
+                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 transition-colors" id="boxN">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div>
+                                    <label for="calcN" class="block text-sm font-semibold text-slate-800">2. Nødvendig stoffmengde ($n$)</label>
+                                    <p class="text-xs text-slate-500">Bruk formelen $n = c \cdot V$ (husk å gjøre om mL til L).</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="calcN" placeholder="f.eks. 0.025" class="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2 text-right font-mono text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+                                    <span class="text-sm font-medium text-slate-600 w-12">mol</span>
+                                </div>
+                            </div>
+                            <div id="feedbackN" class="hidden mt-2 text-xs p-2 rounded-lg"></div>
+                        </div>
+
+                        <!-- Beregning 3: Masse -->
+                        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 transition-colors" id="boxM">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div>
+                                    <label for="calcM" class="block text-sm font-semibold text-slate-800">3. Masse som skal veies inn ($m$)</label>
+                                    <p class="text-xs text-slate-500">Bruk formelen $m = n \cdot M_m$.</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="calcM" placeholder="f.eks. 6.24" class="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2 text-right font-mono text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+                                    <span class="text-sm font-medium text-slate-600 w-12">gram</span>
+                                </div>
+                            </div>
+                            <div id="feedbackM" class="hidden mt-2 text-xs p-2 rounded-lg"></div>
+                        </div>
+                    </div>
+
+                    <!-- Handlingsknapper for kontroll -->
+                    <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100">
+                        <button id="hintBtn" type="button" class="w-full sm:w-auto text-sm text-indigo-600 hover:text-indigo-800 font-medium px-4 py-2 rounded-xl hover:bg-indigo-50 transition">
+                            Trenger du et hint?
+                        </button>
+                        <button id="checkCalcBtn" type="button" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            Kontroller beregninger
+                        </button>
+                    </div>
+
+                    <!-- Hint-boks -->
+                    <div id="hintBox" class="hidden mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs sm:text-sm text-amber-900">
+                    </div>
+                </section>
+            </div>
+
+            <!-- HØYRE KOLONNE: Steg 3 (Interaktiv Lab-benk & Visualisering) -->
+            <div class="lg:col-span-5 flex flex-col">
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex-grow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-indigo-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm">3</span>
+                                <h2 class="text-lg font-bold text-slate-800">Laboratoriebenk</h2>
+                            </div>
+                            <span id="labStatusBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                                Venter på beregning
+                            </span>
+                        </div>
+
+                        <!-- Visuell fremstilling av Vekt og Målekolbe -->
+                        <div class="bg-gradient-to-b from-slate-100 to-slate-200 rounded-2xl border border-slate-300 p-4 relative overflow-hidden min-h-[360px] flex flex-col justify-end items-center">
+                            
+                            <!-- Informasjonstavle oppe i hjørnet av laben -->
+                            <div class="absolute top-3 left-3 right-3 flex justify-between items-start pointer-events-none">
+                                <div class="bg-white/90 backdrop-blur-sm p-2.5 rounded-xl border border-slate-200 shadow-sm text-xs">
+                                    <div class="font-bold text-slate-800" id="labChemTitle">CuSO₄·5H₂O</div>
+                                    <div class="text-slate-600">Mål: <span id="labTargetSpec" class="font-semibold text-indigo-700">250 mL, 0,10 M</span></div>
+                                </div>
+                                <div id="actualConcBadge" class="hidden bg-white/95 backdrop-blur-sm p-2.5 rounded-xl border border-slate-200 shadow-sm text-xs text-right">
+                                    <div class="text-slate-500">Faktisk konsentrasjon:</div>
+                                    <div class="font-bold text-sm" id="actualConcValue">0,100 mol/L</div>
+                                </div>
+                            </div>
+
+                            <!-- Lab-utstyr container -->
+                            <div class="w-full flex items-end justify-around pt-16 pb-2 gap-2">
+                                
+                                <!-- ANALYSEVEKT -->
+                                <div class="flex flex-col items-center w-1/2 max-w-[170px]">
+                                    <!-- Veieskip med pulver -->
+                                    <div class="relative w-24 h-8 flex items-end justify-center mb-0.5">
+                                        <!-- Pulverhaug (SVG) -->
+                                        <svg id="powderPile" class="w-16 h-6 transition-all duration-500 opacity-0 transform scale-50" viewBox="0 0 100 40">
+                                            <path id="powderPath" d="M10,38 Q50,5 90,38 Z" fill="#3b82f6" />
+                                        </svg>
+                                        <!-- Veieskip -->
+                                        <div class="absolute bottom-0 w-24 h-2.5 bg-white border border-slate-300 rounded-b-lg shadow-xs"></div>
+                                    </div>
+                                    <!-- Vektskål -->
+                                    <div class="w-28 h-2 bg-slate-400 rounded-t"></div>
+                                    <div class="w-4 h-3 bg-slate-500"></div>
+                                    <!-- Vekthus -->
+                                    <div class="w-full bg-slate-800 rounded-xl p-2.5 shadow-md border-b-4 border-slate-950 flex flex-col items-center">
+                                        <div class="w-full bg-emerald-950 border border-emerald-800 rounded px-2 py-1 text-right font-mono text-emerald-400 text-sm sm:text-base font-bold tracking-wider shadow-inner">
+                                            <span id="scaleDisplay">0.00</span> g
+                                        </div>
+                                        <div class="w-full flex justify-between items-center mt-1.5 px-1">
+                                            <span class="text-[9px] text-slate-400 uppercase tracking-widest font-semibold">Analysevekt</span>
+                                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- MÅLEKOLBE (Volumetric Flask) -->
+                                <div class="flex flex-col items-center w-1/2 max-w-[170px]">
+                                    <div class="relative w-32 h-52 flex flex-col items-center justify-end">
+                                        <!-- SVG Målekolbe -->
+                                        <svg viewBox="0 0 140 220" class="w-full h-full drop-shadow-md overflow-visible">
+                                            <defs>
+                                                <!-- Klippesti for innsiden av kolben slik at væsken følger glassets form -->
+                                                <clipPath id="flaskClip">
+                                                    <path d="M58,15 L82,15 L82,95 C115,110 130,145 125,180 C121,202 102,212 70,212 C38,212 19,202 15,180 C10,145 25,110 58,95 Z" />
+                                                </clipPath>
+                                            </defs>
+
+                                            <!-- Bakgrunnsglass -->
+                                            <path d="M58,15 L82,15 L82,95 C115,110 130,145 125,180 C121,202 102,212 70,212 C38,212 19,202 15,180 C10,145 25,110 58,95 Z" 
+                                                fill="rgba(255, 255, 255, 0.45)" stroke="#94a3b8" stroke-width="3" />
+
+                                            <!-- Væske inni kolben (styres via JS height/y) -->
+                                            <g clip-path="url(#flaskClip)">
+                                                <rect id="flaskLiquid" x="0" y="212" width="140" height="0" fill="#3b82f6" fill-opacity="0.75" class="liquid-transition" />
+                                                <!-- Menisk / Overflate -->
+                                                <ellipse id="liquidSurface" cx="70" cy="212" rx="55" ry="3" fill="#60a5fa" fill-opacity="0.5" class="liquid-transition" />
+                                                <!-- Uoppløst pulver på bunnen før blanding -->
+                                                <path id="bottomPowder" d="M40,210 Q70,198 100,210 Z" fill="#2563eb" class="opacity-0 transition-opacity duration-500" />
+                                            </g>
+
+                                            <!-- Kalibreringsmerke (Menisk-strek på halsen) -->
+                                            <line x1="56" y1="62" x2="84" y2="62" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="3,2" />
+                                            <text id="flaskVolumeLabel" x="88" y="65" font-size="10" font-family="Inter, sans-serif" font-weight="bold" fill="#475569">250 mL</text>
+
+                                            <!-- Glass-refleksjon -->
+                                            <path d="M63,25 L63,92 C40,105 26,135 28,170" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="3" stroke-linecap="round" />
+                                            
+                                            <!-- Kork (vises når løsningen er ferdig blandet) -->
+                                            <path id="flaskStopper" d="M56,5 L84,5 L81,18 L59,18 Z" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5" class="opacity-0 transition-opacity duration-300" />
+                                        </svg>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <!-- Lab-benk overflate -->
+                            <div class="w-full h-3 bg-slate-700 rounded-b-xl mt-1"></div>
+                        </div>
+
+                        <!-- Lab-handlinger (Stegvis gjennomføring) -->
+                        <div class="mt-5 space-y-2.5">
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Utførelse i laboratoriet:</p>
+                            
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <button id="stepWeighBtn" disabled class="lab-step-btn bg-slate-100 text-slate-400 border border-slate-200 px-3 py-2.5 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-1 cursor-not-allowed">
+                                    <span>1. Vei inn stoff</span>
+                                    <span class="text-[10px] font-normal opacity-80">På analysevekt</span>
+                                </button>
+                                
+                                <button id="stepDissolveBtn" disabled class="lab-step-btn bg-slate-100 text-slate-400 border border-slate-200 px-3 py-2.5 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-1 cursor-not-allowed">
+                                    <span>2. Løs i vann</span>
+                                    <span class="text-[10px] font-normal opacity-80">Tilsett dest. vann</span>
+                                </button>
+                                
+                                <button id="stepFillBtn" disabled class="lab-step-btn bg-slate-100 text-slate-400 border border-slate-200 px-3 py-2.5 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-1 cursor-not-allowed">
+                                    <span>3. Fyll til merket</span>
+                                    <span class="text-[10px] font-normal opacity-80">Juster menisk & bland</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sluttresultat og vurdering av løsningen -->
+                    <div id="finalResultBox" class="hidden mt-5 p-4 rounded-xl border text-sm">
+                        <h4 class="font-bold mb-1 flex items-center gap-1.5" id="finalResultTitle"></h4>
+                        <p id="finalResultText" class="text-xs sm:text-sm leading-relaxed"></p>
+                    </div>
+                </section>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
+            Kjemi 1 Interaktiv Løsningssimulator • Utviklet for trening i støkiometri, konsentrasjonsberegning og laboratoriepraksis.
+        </div>
+    </footer>
+
+    <!-- JavaScript for kjemi-logikk, beregningskontroll og animasjon -->
+    <script>
+        // Definisjon av de 4 kjemiske stoffene elevene kan velge mellom
+        const CHEMICALS = [
+            {
+                id: 'cuso4',
+                name: 'Kobber(II)sulfat-pentahydrat',
+                formula: 'CuSO₄·5H₂O',
+                molarMass: 249.68, // Cu(63.55) + S(32.06) + 9*O(144.00) + 10*H(10.08)
+                colorHex: '#0284c7', // Klar blåfarge
+                powderColor: '#38bdf8',
+                description: 'Blå krystaller (hydrat). Husk å ta med 5 H₂O i molar masse!',
+                hintMm: 'Husk krystallvannet! M(CuSO₄·5H₂O) = M(Cu) + M(S) + 4·M(O) + 5·M(H₂O) = 63,55 + 32,06 + 64,00 + 5·18,016.'
+            },
+            {
+                id: 'kmno4',
+                name: 'Kaliumpermanganat',
+                formula: 'KMnO₄',
+                molarMass: 158.04, // K(39.10) + Mn(54.94) + 4*O(64.00)
+                colorHex: '#7e22ce', // Dyp lilla/fiolett
+                powderColor: '#4c1d95',
+                description: 'Mørke lilla krystaller som gir en intenst farget løsning.',
+                hintMm: 'M(KMnO₄) = M(K) + M(Mn) + 4·M(O) = 39,10 + 54,94 + 4·16,00.'
+            },
+            {
+                id: 'nacl',
+                name: 'Natriumklorid (koksalt)',
+                formula: 'NaCl',
+                molarMass: 58.44, // Na(22.99) + Cl(35.45)
+                colorHex: '#cbd5e1', // Fargeløs (svak gråblå i UI for synlighet)
+                powderColor: '#f8fafc',
+                description: 'Hvitt krystallinsk pulver som danner en fargeløs løsning.',
+                hintMm: 'M(NaCl) = M(Na) + M(Cl) = 22,99 + 35,45.'
+            },
+            {
+                id: 'c6h12o6',
+                name: 'Glukose (druesukker)',
+                formula: 'C₆H₁₂O₆',
+                molarMass: 180.16, // 6*C(72.06) + 12*H(12.096) + 6*O(96.00)
+                colorHex: '#e2e8f0', // Fargeløs løsning
+                powderColor: '#ffffff',
+                description: 'Hvitt pulver, ikke-elektrolytt som løser seg godt i vann.',
+                hintMm: 'M(C₆H₁₂O₆) = 6·M(C) + 12·M(H) + 6·M(O) = 6·12,01 + 12·1,008 + 6·16,00.'
+            }
+        ];
+
+        // Tilstand (State) for simulatoren
+        let state = {
+            selectedChem: CHEMICALS[0],
+            volumeMl: 250,
+            targetConc: 0.10,
+            calcVerified: false,
+            studentMassGrams: 0,
+            labStep: 0 // 0: Ikke startet, 1: Veid inn, 2: Løst i litt vann, 3: Fylt til merket og blandet
+        };
+
+        // DOM-elementer
+        const chemicalSelector = document.getElementById('chemicalSelector');
+        const volumeSelect = document.getElementById('volumeSelect');
+        const concInput = document.getElementById('concInput');
+        const targetChemName = document.getElementById('targetChemName');
+        const chemFormulaTexts = document.querySelectorAll('.chem-formula-text');
+        
+        // Beregningsfelter
+        const calcMmInput = document.getElementById('calcMm');
+        const calcNInput = document.getElementById('calcN');
+        const calcMInput = document.getElementById('calcM');
+        const checkCalcBtn = document.getElementById('checkCalcBtn');
+        const hintBtn = document.getElementById('hintBtn');
+        const hintBox = document.getElementById('hintBox');
+
+        // Lab-elementer
+        const labStatusBadge = document.getElementById('labStatusBadge');
+        const labChemTitle = document.getElementById('labChemTitle');
+        const labTargetSpec = document.getElementById('labTargetSpec');
+        const scaleDisplay = document.getElementById('scaleDisplay');
+        const powderPile = document.getElementById('powderPile');
+        const powderPath = document.getElementById('powderPath');
+        const flaskLiquid = document.getElementById('flaskLiquid');
+        const liquidSurface = document.getElementById('liquidSurface');
+        const bottomPowder = document.getElementById('bottomPowder');
+        const flaskVolumeLabel = document.getElementById('flaskVolumeLabel');
+        const flaskStopper = document.getElementById('flaskStopper');
+        const actualConcBadge = document.getElementById('actualConcBadge');
+        const actualConcValue = document.getElementById('actualConcValue');
+        const finalResultBox = document.getElementById('finalResultBox');
+        const finalResultTitle = document.getElementById('finalResultTitle');
+        const finalResultText = document.getElementById('finalResultText');
+
+        // Lab-knapper
+        const stepWeighBtn = document.getElementById('stepWeighBtn');
+        const stepDissolveBtn = document.getElementById('stepDissolveBtn');
+        const stepFillBtn = document.getElementById('stepFillBtn');
+
+        // Initialisering
+        function init() {
+            renderChemicalCards();
+            updateTargetUI();
+            attachEventListeners();
+        }
+
+        // Tegn opp de 4 kjemiske stoffene som valgbare kort
+        function renderChemicalCards() {
+            chemicalSelector.innerHTML = '';
+            CHEMICALS.forEach(chem => {
+                const isSelected = chem.id === state.selectedChem.id;
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = `text-left p-3.5 rounded-xl border-2 transition-all flex items-start gap-3 ${
+                    isSelected 
+                    ? 'border-indigo-600 bg-indigo-50/60 shadow-xs' 
+                    : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50'
+                }`;
+                
+                // Fargeindikator for løsningen
+                const colorDotStyle = chem.id === 'nacl' || chem.id === 'c6h12o6' 
+                    ? 'background: linear-gradient(135deg, #f8fafc 50%, #cbd5e1 50%); border: 1px solid #94a3b8;' 
+                    : `background-color: ${chem.colorHex};`;
+
+                card.innerHTML = `
+                    <div class="w-5 h-5 rounded-full mt-0.5 shrink-0 shadow-inner" style="${colorDotStyle}"></div>
+                    <div>
+                        <div class="font-bold text-sm text-slate-800 flex items-center gap-2">
+                            <span>${chem.name}</span>
+                        </div>
+                        <div class="font-mono text-xs font-semibold text-indigo-700 mt-0.5">${chem.formula}</div>
+                        <p class="text-xs text-slate-500 mt-1 leading-snug">${chem.description}</p>
+                    </div>
+                `;
+                card.addEventListener('click', () => {
+                    state.selectedChem = chem;
+                    renderChemicalCards();
+                    resetCalculationsAndLab();
+                    updateTargetUI();
+                });
+                chemicalSelector.appendChild(card);
+            });
+        }
+
+        // Oppdater tekst og etiketter når stoff, volum eller konsentrasjon endres
+        function updateTargetUI() {
+            targetChemName.textContent = state.selectedChem.name;
+            chemFormulaTexts.forEach(el => el.textContent = state.selectedChem.formula);
+            
+            labChemTitle.textContent = `${state.selectedChem.name} (${state.selectedChem.formula})`;
+            const formattedConc = state.targetConc.toFixed(2).replace('.', ',');
+            labTargetSpec.textContent = `${state.volumeMl} mL, ${formattedConc} mol/L`;
+            flaskVolumeLabel.textContent = `${state.volumeMl} mL`;
+            
+            // Oppdater farge på pulver
+            powderPath.setAttribute('fill', state.selectedChem.powderColor);
+            if (state.selectedChem.id === 'nacl' || state.selectedChem.id === 'c6h12o6') {
+                powderPath.setAttribute('stroke', '#94a3b8');
+                powderPath.setAttribute('stroke-width', '1.5');
+            } else {
+                powderPath.removeAttribute('stroke');
+            }
+            bottomPowder.setAttribute('fill', state.selectedChem.powderColor);
+        }
+
+        // Hjelpefunksjon for å parse desimaltall (både komma og punktum)
+        function parseNumberInput(val) {
+            if (!val) return NaN;
+            const normalized = val.toString().trim().replace(',', '.');
+            return parseFloat(normalized);
+        }
+
+        // Nullstill beregninger og lab-benk ved endring av parametre
+        function resetCalculationsAndLab() {
+            state.calcVerified = false;
+            state.labStep = 0;
+            state.studentMassGrams = 0;
+
+            // Tøm inputfelter og tilbakemeldinger
+            [calcMmInput, calcNInput, calcMInput].forEach(inp => inp.value = '');
+            ['feedbackMm', 'feedbackN', 'feedbackM'].forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.add('hidden');
+                el.innerHTML = '';
+            });
+            ['boxMm', 'boxN', 'boxM'].forEach(id => {
+                const el = document.getElementById(id);
+                el.className = 'p-4 rounded-xl bg-slate-50 border border-slate-200 transition-colors';
+            });
+            hintBox.classList.add('hidden');
+
+            // Nullstill visuell lab
+            labStatusBadge.textContent = 'Venter på beregning';
+            labStatusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
+            
+            scaleDisplay.textContent = '0.00';
+            powderPile.classList.add('opacity-0', 'scale-50');
+            
+            // Tøm kolbe
+            flaskLiquid.setAttribute('y', '212');
+            flaskLiquid.setAttribute('height', '0');
+            liquidSurface.setAttribute('cy', '212');
+            bottomPowder.classList.add('opacity-0');
+            flaskStopper.classList.add('opacity-0');
+            
+            actualConcBadge.classList.add('hidden');
+            finalResultBox.classList.add('hidden');
+
+            // Deaktiver lab-knapper
+            setLabButtonState(stepWeighBtn, false);
+            setLabButtonState(stepDissolveBtn, false);
+            setLabButtonState(stepFillBtn, false);
+        }
+
+        // Kontroller elevens beregninger
+        function checkCalculations() {
+            const userMm = parseNumberInput(calcMmInput.value);
+            const userN = parseNumberInput(calcNInput.value);
+            const userM = parseNumberInput(calcMInput.value);
+
+            const trueMm = state.selectedChem.molarMass;
+            const volumeL = state.volumeMl / 1000;
+            const trueN = state.targetConc * volumeL;
+            const trueM = trueN * trueMm;
+
+            let allValid = true;
+
+            // 1. Sjekk Molar Masse (toleranse ± 0.5 g/mol for avrunding)
+            const mmOk = !isNaN(userMm) && Math.abs(userMm - trueMm) <= 0.5;
+            showFieldFeedback('boxMm', 'feedbackMm', mmOk, 
+                mmOk 
+                ? `Riktig! Molar masse for ${state.selectedChem.formula} er ${trueMm.toFixed(2).replace('.', ',')} g/mol.` 
+                : isNaN(userMm) 
+                    ? 'Skriv inn et tall for molar masse.' 
+                    : `Ikke helt. Du skrev ${userMm} g/mol. Sjekk atommassene i tabellen øverst og tell antall atomer nøye.`
+            );
+            if (!mmOk) allValid = false;
+
+            // 2. Sjekk Stoffmengde (toleranse 2% relativ feil)
+            const nTol = Math.max(0.0005, trueN * 0.025);
+            const nOk = !isNaN(userN) && Math.abs(userN - trueN) <= nTol;
+            showFieldFeedback('boxN', 'feedbackN', nOk,
+                nOk
+                ? `Riktig! n = ${state.targetConc} mol/L · ${volumeL} L = ${trueN.toFixed(4).replace('.', ',')} mol.`
+                : isNaN(userN)
+                    ? 'Skriv inn stoffmengden i mol.'
+                    : (Math.abs(userN - (trueN * 1000)) < nTol * 1000)
+                        ? `Obs! Det ser ut som du glemte å gjøre om volumet fra mL til liter (${state.volumeMl} mL = ${volumeL} L).`
+                        : `Feil stoffmengde. Husk formelen n = c · V, der V må være i liter (${volumeL} L).`
+            );
+            if (!nOk) allValid = false;
+
+            // 3. Sjekk Masse (toleranse 2.5% relativ feil)
+            const mTol = Math.max(0.02, trueM * 0.025);
+            const mOk = !isNaN(userM) && Math.abs(userM - trueM) <= mTol;
+            showFieldFeedback('boxM', 'feedbackM', mOk,
+                mOk
+                ? `Riktig! Du skal veie inn ${userM.toFixed(2).replace('.', ',')} g (teoretisk: ${trueM.toFixed(2).replace('.', ',')} g). Gå videre til laboratoriebenken!`
+                : isNaN(userM)
+                    ? 'Skriv inn massen i gram.'
+                    : `Feil masse. Multipliser stoffmengden n (mol) med molar masse Mm (g/mol).`
+            );
+            if (!mOk) allValid = false;
+
+            if (allValid) {
+                state.calcVerified = true;
+                state.studentMassGrams = userM;
+                labStatusBadge.textContent = 'Klar til innveiing';
+                labStatusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+                
+                // Aktiver første steg i laben
+                setLabButtonState(stepWeighBtn, true);
+                setLabButtonState(stepDissolveBtn, false);
+                setLabButtonState(stepFillBtn, false);
+            } else {
+                state.calcVerified = false;
+                setLabButtonState(stepWeighBtn, false);
+            }
+        }
+
+        function showFieldFeedback(boxId, feedbackId, isSuccess, message) {
+            const box = document.getElementById(boxId);
+            const fb = document.getElementById(feedbackId);
+            fb.classList.remove('hidden');
+            fb.textContent = message;
+
+            if (isSuccess) {
+                box.className = 'p-4 rounded-xl bg-emerald-50/70 border border-emerald-300 transition-colors';
+                fb.className = 'mt-2 text-xs p-2 rounded-lg bg-emerald-100/80 text-emerald-900 font-medium';
+            } else {
+                box.className = 'p-4 rounded-xl bg-rose-50/70 border border-rose-300 transition-colors';
+                fb.className = 'mt-2 text-xs p-2 rounded-lg bg-rose-100/80 text-rose-900 font-medium';
+            }
+        }
+
+        function setLabButtonState(btn, enabled) {
+            if (enabled) {
+                btn.disabled = false;
+                btn.className = 'lab-step-btn bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 px-3 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition flex flex-col items-center justify-center gap-1 cursor-pointer';
+            } else {
+                btn.disabled = true;
+                btn.className = 'lab-step-btn bg-slate-100 text-slate-400 border border-slate-200 px-3 py-2.5 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-1 cursor-not-allowed';
+            }
+        }
+
+        // Lab Steg 1: Vei inn stoffet på analysevekten
+        function performStepWeigh() {
+            if (!state.calcVerified) return;
+            state.labStep = 1;
+
+            // Vis pulver på vektskipet og oppdater displayet
+            scaleDisplay.textContent = state.studentMassGrams.toFixed(2);
+            powderPile.classList.remove('opacity-0', 'scale-50');
+            powderPile.classList.add('opacity-100', 'scale-100');
+
+            labStatusBadge.textContent = 'Stoff veid inn';
+            setLabButtonState(stepWeighBtn, false);
+            setLabButtonState(stepDissolveBtn, true);
+        }
+
+        // Lab Steg 2: Overfør til målekolbe og løs i litt destillert vann
+        function performStepDissolve() {
+            if (state.labStep < 1) return;
+            state.labStep = 2;
+
+            // Fjern pulver fra vektskipet og nullstill vekt
+            powderPile.classList.add('opacity-0', 'scale-50');
+            scaleDisplay.textContent = '0.00';
+
+            // Vis pulver i bunnen av kolben først, deretter fyll halvveis med vann og løs opp
+            bottomPowder.classList.remove('opacity-0');
+            
+            setTimeout(() => {
+                // Fyll kolben ca halvfull (y=145, height=67)
+                flaskLiquid.setAttribute('fill', state.selectedChem.colorHex);
+                // Halvfull har litt sterkere fargekonsentrasjon før siste uttynning
+                flaskLiquid.setAttribute('fill-opacity', '0.85');
+                flaskLiquid.setAttribute('y', '145');
+                flaskLiquid.setAttribute('height', '67');
+                
+                liquidSurface.setAttribute('cy', '145');
+                liquidSurface.setAttribute('rx', '46');
+                liquidSurface.setAttribute('fill', state.selectedChem.colorHex);
+
+                // Pulveret løser seg opp
+                bottomPowder.classList.add('opacity-0');
+            }, 300);
+
+            labStatusBadge.textContent = 'Løst i destillert vann';
+            setLabButtonState(stepDissolveBtn, false);
+            setLabButtonState(stepFillBtn, true);
+        }
+
+        // Lab Steg 3: Fyll opp til kalibreringsmerket (y=62) og bland godt
+        function performStepFill() {
+            if (state.labStep < 2) return;
+            state.labStep = 3;
+
+            // Fyll væske helt opp til kalibreringsmerket på halsen (y=62, height=150)
+            flaskLiquid.setAttribute('y', '62');
+            flaskLiquid.setAttribute('height', '150');
+            // Fargen blir litt lysere/korrekt etter uttynning til sluttvolum
+            flaskLiquid.setAttribute('fill-opacity', '0.68');
+
+            liquidSurface.setAttribute('cy', '62');
+            liquidSurface.setAttribute('rx', '12');
+
+            // Sett på kork etter at væsken har nådd merket
+            setTimeout(() => {
+                flaskStopper.classList.remove('opacity-0');
+                showFinalEvaluation();
+            }, 1100);
+
+            labStatusBadge.textContent = 'Løsning ferdigstilt!';
+            labStatusBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800';
+            setLabButtonState(stepFillBtn, false);
+        }
+
+        // Vis oppsummering og faktisk konsentrasjon basert på innveid masse
+        function showFinalEvaluation() {
+            const volumeL = state.volumeMl / 1000;
+            const actualMoles = state.studentMassGrams / state.selectedChem.molarMass;
+            const actualConc = actualMoles / volumeL;
+            const deviationPercent = Math.abs((actualConc - state.targetConc) / state.targetConc) * 100;
+
+            actualConcBadge.classList.remove('hidden');
+            actualConcValue.textContent = `${actualConc.toFixed(3).replace('.', ',')} mol/L`;
+
+            finalResultBox.classList.remove('hidden');
+            if (deviationPercent <= 1.5) {
+                finalResultBox.className = 'mt-5 p-4 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 text-sm';
+                finalResultTitle.innerHTML = `<svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Utmerket laboratoriearbeid!`;
+                finalResultText.innerHTML = `Du har fremstilt <strong>${state.volumeMl} mL</strong> løsning av <strong>${state.selectedChem.name}</strong> ved å veie inn <strong>${state.studentMassGrams.toFixed(2).replace('.', ',')} g</strong>. Den faktiske konsentrasjonen ble <strong>${actualConc.toFixed(3).replace('.', ',')} mol/L</strong>, som treffer målet på ${state.targetConc.toFixed(2).replace('.', ',')} mol/L med høy nøyaktighet!`;
+            } else {
+                finalResultBox.className = 'mt-5 p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-sm';
+                finalResultTitle.innerHTML = `Løsning ferdigstilt (med lite avvik)`;
+                finalResultText.innerHTML = `Du veide inn <strong>${state.studentMassGrams.toFixed(2).replace('.', ',')} g</strong>, som ga en konsentrasjon på <strong>${actualConc.toFixed(3).replace('.', ',')} mol/L</strong> (avvik på ${deviationPercent.toFixed(1).replace('.', ',')}% fra målet på ${state.targetConc.toFixed(2).replace('.', ',')} mol/L på grunn av avrunding i mellomregningen).`;
+            }
+        }
+
+        // Generer en tilfeldig oppgave for eleven
+        function generateRandomTask() {
+            const randomChem = CHEMICALS[Math.floor(Math.random() * CHEMICALS.length)];
+            const volumes = [100, 250, 500, 1000];
+            const randomVol = volumes[Math.floor(Math.random() * volumes.length)];
+            const concs = [0.05, 0.10, 0.15, 0.20, 0.25, 0.40, 0.50];
+            const randomConc = concs[Math.floor(Math.random() * concs.length)];
+
+            state.selectedChem = randomChem;
+            state.volumeMl = randomVol;
+            state.targetConc = randomConc;
+
+            volumeSelect.value = randomVol.toString();
+            concInput.value = randomConc.toFixed(2);
+
+            renderChemicalCards();
+            resetCalculationsAndLab();
+            updateTargetUI();
+        }
+
+        // Koble til hendelser (Event Listeners)
+        function attachEventListeners() {
+            // Vis/skjul referansepanel for atommasser og formler
+            document.getElementById('togglePeriodicBtn').addEventListener('click', () => {
+                document.getElementById('referencePanel').classList.toggle('hidden');
+            });
+
+            // Nullstill hele laben
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                resetCalculationsAndLab();
+            });
+
+            // Tilfeldig oppgave
+            document.getElementById('randomTaskBtn').addEventListener('click', generateRandomTask);
+
+            // Endring av volum
+            volumeSelect.addEventListener('change', (e) => {
+                state.volumeMl = parseInt(e.target.value, 10);
+                resetCalculationsAndLab();
+                updateTargetUI();
+            });
+
+            // Endring av konsentrasjon
+            concInput.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val > 0 && val <= 5) {
+                    state.targetConc = val;
+                    resetCalculationsAndLab();
+                    updateTargetUI();
+                }
+            });
+
+            // Hurtigvalg for konsentrasjon
+            document.querySelectorAll('.conc-preset').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const val = parseFloat(btn.getAttribute('data-val'));
+                    concInput.value = val.toFixed(2);
+                    state.targetConc = val;
+                    resetCalculationsAndLab();
+                    updateTargetUI();
+                });
+            });
+
+            // Hint-knapp
+            hintBtn.addEventListener('click', () => {
+                hintBox.classList.toggle('hidden');
+                if (!hintBox.classList.contains('hidden')) {
+                    const volL = (state.volumeMl / 1000).toString().replace('.', ',');
+                    hintBox.innerHTML = `
+                        <strong>Hjelp til utregning:</strong><br>
+                        • <strong>Molar masse:</strong> ${state.selectedChem.hintMm}<br>
+                        • <strong>Stoffmengde:</strong> Gjør først om ${state.volumeMl} mL til ${volL} L. Gang deretter konsentrasjonen (${state.targetConc.toString().replace('.', ',')} mol/L) med ${volL} L.<br>
+                        • <strong>Masse:</strong> Gang stoffmengden (mol) med molar masse (g/mol).
+                    `;
+                }
+            });
+
+            // Kontroller beregninger
+            checkCalcBtn.addEventListener('click', checkCalculations);
+
+            // Tillat Enter-tast i beregningsfeltene for å sjekke svar
+            [calcMmInput, calcNInput, calcMInput].forEach(input => {
+                input.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        checkCalculations();
+                    }
+                });
+            });
+
+            // Lab-knapper
+            stepWeighBtn.addEventListener('click', performStepWeigh);
+            stepDissolveBtn.addEventListener('click', performStepDissolve);
+            stepFillBtn.addEventListener('click', performStepFill);
+        }
+
+        // Start applikasjonen ved lasting
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
